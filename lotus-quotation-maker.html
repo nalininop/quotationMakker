@@ -1,0 +1,232 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lotus quotation maker</title>
+<style>
+/* layout: form on the left, live quotation sheet on the right; stacks on phones */
+:root{--bg:#eef3ef;--panel:#fff;--fg:#14241d;--muted:#55675e;--line:#cfdcd4;--accent:#1f6b4a;--on:#fff;--tint:#e3efe7;--lotus:#b8336a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1713;--panel:#17221d;--fg:#e8f0eb;--muted:#9db0a6;--line:#2c3d35;--accent:#63c196;--on:#0f1713;--tint:#1f3028;--lotus:#f08ab4;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1713;--panel:#17221d;--fg:#e8f0eb;--muted:#9db0a6;--line:#2c3d35;--accent:#63c196;--on:#0f1713;--tint:#1f3028;--lotus:#f08ab4;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,sans-serif;padding:20px 16px}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0}
+h1{font-size:1.7rem}h2{font-size:1.5rem}h3{font-size:1.05rem}
+.wrap{max-width:1040px;margin:auto}
+.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:18px;margin-top:16px;align-items:start}
+@media(max-width:780px){.cols{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font-size:.8rem;color:var(--muted);min-width:0}
+input{display:block;width:100%;min-width:0;margin-top:3px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg);font:inherit}
+.full{grid-column:1/-1}
+.days{display:flex;flex-wrap:wrap;gap:12px;font-size:.8rem;color:var(--muted)}
+.days input{display:inline;width:auto;margin:0 4px 0 0}
+button{font:inherit;padding:9px 14px;border-radius:6px;border:1px solid var(--accent);background:var(--panel);color:var(--accent);cursor:pointer}
+button.main{background:var(--accent);color:var(--on)}
+:focus-visible{outline:3px solid var(--lotus);outline-offset:2px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+details{margin-top:14px}summary{cursor:pointer;color:var(--accent)}
+details .grid{margin-top:10px}
+.head{border-bottom:3px solid var(--lotus);padding-bottom:10px;margin-bottom:12px}
+.muted{color:var(--muted);font-size:.85rem}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.r{text-align:right;white-space:nowrap}
+tr.total td{font-weight:700;font-size:1.1rem;background:var(--tint)}
+ul{margin:4px 0 12px;padding-left:18px}
+#status{margin-top:8px;color:var(--accent);min-height:1.5em}
+#fallback{width:100%;height:180px}
+.saved{display:flex;gap:8px;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+@media print{:root,:root[data-theme="dark"]{--bg:#fff;--panel:#fff;--fg:#000;--muted:#444;--line:#ccc;--tint:#eee}.noprint{display:none!important}.cols{display:block}.panel{border:0}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;700&display=swap">
+<div class="wrap">
+<h1 class="noprint">Lotus quotation maker</h1>
+<div class="cols">
+<div class="noprint">
+<form class="panel" id="f">
+  <div class="grid">
+    <label class="full">Guest name<input id="guest" autocomplete="off"></label>
+    <label>Phone<input id="phone" inputmode="tel" autocomplete="off"></label>
+    <label>Quotation number<input id="no"></label>
+    <label>Check-in<input type="date" id="in"></label>
+    <label>Check-out<input type="date" id="out"></label>
+    <label>Premium tents<input type="number" id="np" min="0" value="1"></label>
+    <label>Deluxe tents<input type="number" id="nd" min="0" value="0"></label>
+    <label>Discount (₹)<input type="number" id="disc" min="0" placeholder="0"></label>
+    <label>Tax % (blank = extra)<input type="number" id="tax" min="0" step="0.1"></label>
+    <label class="full">Advance received (₹)<input type="number" id="adv" min="0" placeholder="0"></label>
+  </div>
+  <details open><summary>Edit prices (per tent, per couple, per night)</summary>
+    <div class="grid">
+      <label>Premium, weekday (₹)<input type="number" id="rp" min="0" value="5775"></label>
+      <label>Deluxe, weekday (₹)<input type="number" id="rd" min="0" value="4775"></label>
+      <label>Premium, weekend (₹)<input type="number" id="ep" min="0" value="5775"></label>
+      <label>Deluxe, weekend (₹)<input type="number" id="ed" min="0" value="4775"></label>
+      <label>Premium, 31 December (₹)<input type="number" id="yp" min="0" value="15500"></label>
+      <label>Deluxe, 31 December (₹)<input type="number" id="yd" min="0" value="13500"></label>
+      <div class="full days">Weekend nights:
+        <label><input type="checkbox" id="w5">Friday</label>
+        <label><input type="checkbox" id="w6" checked>Saturday</label>
+        <label><input type="checkbox" id="w0">Sunday</label>
+      </div>
+    </div>
+  </details>
+  <div class="actions">
+    <button type="button" class="main" id="copy">Copy for WhatsApp</button>
+    <button type="button" class="main" id="pdf">Download PDF</button>
+    <button type="button" id="save">Save quotation</button>
+    <button type="button" id="new">New quotation</button>
+    <button type="button" id="print" hidden>Print or save PDF</button>
+  </div>
+  <div id="status" role="status"></div>
+  <textarea id="fallback" hidden readonly></textarea>
+</form>
+<div class="panel" style="margin-top:14px"><h3>Saved quotations</h3><div id="list"></div></div>
+</div>
+<div class="panel" id="sheet"></div>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const RATES=['rp','rd','ep','ed','yp','yd'],DAYS=['w5','w6','w0'],FIELDS=['guest','phone','no','in','out','np','nd','disc','tax','adv'];
+const INC={
+ ny:{name:'New Year Package (31 December)',items:['Breakfast, Lunch, Hi-Tea and Dinner','Morning Trek (complimentary nature trek), Night Trek, Archery, Rifle Shooting','Swimming Pool, DJ Night, Common Bonfire, Fire Cracker Show, Games']},
+ reg:{name:'Bumper Discount Offer',items:['Complimentary Breakfast','Morning Trek, Night Trek, Waterfall Trek, Archery, Rifle Shooting','DJ Music, Swimming Pool, Common Bonfire, Free Parking, Free Wi-Fi','Lunch and Dinner at actuals (Indian, Chinese, Tandoori)']}};
+const rs=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const day=s=>new Date(s+'T00:00:00Z');
+const nice=s=>day(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const kind=n=>n.ny?'New Year':n.we?'Weekend':'Weekday';
+const num=id=>Math.max(0,Number($(id).value)||0);
+function calc(){
+ const a=$('in').value,b=$('out').value,np=Math.floor(num('np')),nd=Math.floor(num('nd'));
+ if(!a||!b||!(day(b)>day(a)))return{error:'Choose a check-out date after the check-in date.'};
+ const count=(day(b)-day(a))/864e5;
+ if(count>60)return{error:'Choose a stay of 60 nights or fewer.'};
+ if(np+nd===0)return{error:'Add at least one tent.'};
+ const nights=[];
+ for(let i=0;i<count;i++){
+  const d=new Date(+day(a)+i*864e5).toISOString().slice(0,10),ny=d.slice(5)==='12-31';
+  const wd=day(d).getUTCDay(),we=[5,6,0].includes(wd)&&$('w'+wd).checked;
+  const p=num(ny?'yp':we?'ep':'rp'),q=num(ny?'yd':we?'ed':'rd');
+  nights.push({d,ny,we,p,q,amt:p*np+q*nd});
+ }
+ const sub=nights.reduce((s,n)=>s+n.amt,0),disc=Math.min(num('disc'),sub),hasTax=$('tax').value!=='';
+ const tax=hasTax?Math.round((sub-disc)*num('tax')/100):0,total=sub-disc+tax,adv=num('adv');
+ return{a,b,np,nd,nights,sub,disc,hasTax,tax,total,adv,bal:total-adv};
+}
+const tents=c=>[c.np&&c.np+' Premium',c.nd&&c.nd+' Deluxe'].filter(Boolean).join(' + ')+' tent'+(c.np+c.nd>1?'s':'');
+function totals(c){
+ const t=[];
+ if(c.disc||c.tax)t.push(['Subtotal',rs(c.sub)]);
+ if(c.disc)t.push(['Discount','- '+rs(c.disc)]);
+ if(c.hasTax)t.push(['Tax ('+num('tax')+'%)',rs(c.tax)]);
+ t.push([c.hasTax?'Total':'Total (taxes extra)',rs(c.total),1]);
+ if(c.adv){t.push(['Advance received',rs(c.adv)]);t.push([c.bal<0?'Refund due':'Balance due',rs(Math.abs(c.bal))]);}
+ return t;
+}
+const packs=c=>['ny','reg'].filter(k=>c.nights.some(n=>n.ny===(k==='ny'))).map(k=>INC[k]);
+function render(){
+ const c=calc(),guest=$('guest').value.trim();
+ const head='<div class="head"><h2>The Lotus Resort</h2><div class="muted">Quotation '+esc($('no').value)+' · '+nice(today())+'</div></div>';
+ if(c.error){$('sheet').innerHTML=head+'<p>'+c.error+'</p>';return}
+ $('sheet').innerHTML=head+
+ '<div><strong>'+(guest?esc(guest):'Guest name')+'</strong>'+($('phone').value?' · '+esc($('phone').value):'')+'</div>'+
+ '<div>'+nice(c.a)+' to '+nice(c.b)+' · '+c.nights.length+' night'+(c.nights.length>1?'s':'')+' · '+tents(c)+'</div>'+
+ '<div class="scroll"><table><tr><th>Night</th><th>Rate per tent</th><th class="r">Amount</th></tr>'+
+ c.nights.map(n=>'<tr><td>'+nice(n.d)+'<div class="muted">'+day(n.d).toLocaleDateString('en-GB',{weekday:'long',timeZone:'UTC'})+' · '+(n.ny?'New Year Package':kind(n))+'</div>'+'</td><td>'+[c.np&&'Premium '+rs(n.p),c.nd&&'Deluxe '+rs(n.q)].filter(Boolean).join('<br>')+'</td><td class="r">'+rs(n.amt)+'</td></tr>').join('')+
+ totals(c).map(t=>'<tr'+(t[2]?' class="total"':'')+'><td colspan="2">'+t[0]+'</td><td class="r">'+t[1]+'</td></tr>').join('')+'</table></div>'+
+ packs(c).map(p=>'<h3>'+p.name+' includes</h3><ul>'+p.items.map(i=>'<li>'+i+'</li>').join('')+'</ul>').join('')+
+ '<div class="muted">Check-in 4:00 PM · Check-out 1:00 PM · Rates are per couple, per tent, per night. Limited slots available.</div>';
+}
+function message(c){
+ return ['*The Lotus Resort* 🌿','Quotation '+$('no').value+' ('+nice(today())+')','',
+ $('guest').value.trim()&&'Guest: '+$('guest').value.trim(),
+ 'Stay: '+nice(c.a)+' to '+nice(c.b)+' ('+c.nights.length+' night'+(c.nights.length>1?'s':'')+')','Tents: '+tents(c),'',
+ ...c.nights.map(n=>nice(n.d)+' ('+kind(n)+')'+': '+rs(n.amt)),'',
+ ...totals(c).map(t=>t[2]?'*'+t[0]+': '+t[1]+'*':t[0]+': '+t[1]),
+ ...packs(c).flatMap(p=>['','*'+p.name+'*',...p.items.map(i=>'✔️ '+i)]),
+ '','Check-in 4:00 PM | Check-out 1:00 PM','Limited slots available. Book now!'].filter(x=>x!==0&&x!==false&&x!==undefined).join('\n');
+}
+function today(){const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+const snap=()=>Object.fromEntries([...[...FIELDS,...RATES].map(k=>[k,$(k).value]),...DAYS.map(k=>[k,$(k).checked])]);
+// quotations and prices saved by the earlier version have one regular rate and no weekend days
+function setPrices(x){
+ RATES.forEach(k=>{const v=x[k]??(k==='ep'?x.rp:k==='ed'?x.rd:undefined);$(k).value=v??$(k).defaultValue});
+ DAYS.forEach(k=>$(k).checked=x[k]??$(k).defaultChecked);
+}
+function savedPrices(){
+ const old=store.get('rates');
+ return store.get('prices')||(old?{rp:old[0],rd:old[1],yp:old[2],yd:old[3]}:{});
+}
+function fresh(){
+ setPrices(savedPrices());
+ const t=today(),next=new Date(+day(t)+864e5).toISOString().slice(0,10);
+ $('guest').value=$('phone').value=$('disc').value=$('tax').value=$('adv').value='';
+ $('np').value=1;$('nd').value=0;$('in').value=t;$('out').value=next;
+ const saved=store.get('quotes')||[];
+ $('no').value='LR-'+t.slice(2).replace(/-/g,'')+'-'+(saved.filter(q=>(q.no||'').includes(t.slice(2).replace(/-/g,''))).length+1);
+}
+function list(){
+ const q=store.get('quotes')||[];
+ $('list').innerHTML=q.length?'':'<p class="muted">Quotations you save appear here, on this device only.</p>';
+ q.forEach(x=>{
+  const row=document.createElement('div');row.className='saved';
+  const s=document.createElement('span');s.textContent=x.no+' · '+(x.guest||'No name');
+  const b=document.createElement('button');b.type='button';b.textContent='Open';
+  b.onclick=()=>{FIELDS.forEach(k=>$(k).value=x[k]??'');setPrices(x);render();say('Opened '+x.no)};
+  row.append(s,b);$('list').append(row);
+ });
+}
+const say=m=>$('status').textContent=m;
+$('f').onsubmit=e=>e.preventDefault();
+$('f').oninput=e=>{
+ say('');$('fallback').hidden=true;
+ if([...RATES,...DAYS].includes(e.target.id))store.set('prices',Object.fromEntries([...RATES.map(k=>[k,$(k).value]),...DAYS.map(k=>[k,$(k).checked])]));
+ render();
+};
+$('copy').onclick=()=>{
+ const c=calc();if(c.error)return say(c.error);
+ const text=message(c),manual=()=>{const f=$('fallback');f.hidden=false;f.value=text;f.select();say('Select the text below and copy it.')};
+ navigator.clipboard?navigator.clipboard.writeText(text).then(()=>say('Copied. Paste it into WhatsApp.'),manual):manual();
+};
+$('save').onclick=()=>{
+ const q=(store.get('quotes')||[]).filter(x=>x.no!==$('no').value);
+ q.unshift(snap());say(store.set('quotes',q)?'Saved '+$('no').value:'This browser is blocking storage, so it was not saved.');list();
+};
+$('pdf').onclick=async()=>{
+ const c=calc();if(c.error)return say(c.error);
+ if(!window.html2canvas||!window.jspdf)return say('PDF tools did not load. Check your internet and reload the page.');
+ say('Making the PDF…');
+ const name='Lotus-'+($('no').value+' '+$('guest').value).trim().replace(/[\\/:*?"<>|\s]+/g,'-')+'.pdf';
+ try{
+  const cuts=[];
+  const canvas=await html2canvas($('sheet'),{scale:2,backgroundColor:'#fff',windowWidth:1100,onclone:d=>{
+   d.documentElement.dataset.theme='light';
+   const el=d.getElementById('sheet');el.style.width='720px';el.style.border='0';
+   const top=el.getBoundingClientRect().top;
+   el.querySelectorAll('tr,li,.muted,ul').forEach(x=>cuts.push((x.getBoundingClientRect().bottom-top)*2));
+  }});
+  const pdf=new jspdf.jsPDF({unit:'mm',format:'a4'});
+  const pageH=Math.floor(canvas.width*277/190);
+  let y=0;
+  while(y<canvas.height){
+   let end=Math.min(y+pageH,canvas.height);
+   if(end<canvas.height)end=Math.floor(Math.max(0,...cuts.filter(v=>v>y&&v<=end)))||end;
+   const part=document.createElement('canvas');part.width=canvas.width;part.height=end-y;
+   part.getContext('2d').drawImage(canvas,0,-y);
+   if(y)pdf.addPage();
+   pdf.addImage(part.toDataURL('image/jpeg',0.95),'JPEG',10,10,190,part.height*190/canvas.width);
+   y=end;
+  }
+  pdf.save(name);say('Downloaded '+name);
+ }catch(e){say('Could not make the PDF. Please try again.')}
+};
+$('new').onclick=()=>{fresh();render();say('Started a new quotation.')};
+if(location.protocol==='file:'){$('print').hidden=false;$('print').onclick=()=>print()}
+fresh();list();render();
+</script>
